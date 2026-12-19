@@ -134,11 +134,20 @@
     z-index: 0;
     pointer-events: none;
     background: radial-gradient(circle, rgba(192, 132, 252, 0.22) 0%, rgba(112, 78, 220, 0.09) 28%, transparent 62%);
-    animation: none;
+    animation: panelGlowOrbit 10s ease-in-out infinite alternate;
 }
 
-.panel.homePanel.slide-up.visible::before {
-    animation: panelGlowOrbit 10s ease-in-out infinite alternate;
+/* Bright edge that leads the swipe from particles to the real panel. */
+.panel.homePanel::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 calc(var(--swipe, 1) * 100%);
+    z-index: 2;
+    width: 120px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(192, 132, 252, 0.35) 70%, rgba(255, 255, 255, 0.9));
+    transform: translateX(-100%);
+    opacity: calc((1 - var(--swipe, 1)) * 5);
 }
 
 .panel.homePanel > * {
@@ -179,24 +188,14 @@
     height: auto;
 }
 
-.homeLinks.visible .mainButton {
-    animation: buttonEnter 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+/* Hidden until the particles build it; shown after 4s anyway if WebGL never starts. */
+[data-build] {
+    opacity: 0;
+    animation: buildFallback 0s 4s forwards;
 }
 
-.homeLinks.visible .mainButton:nth-child(2) {
-    animation-delay: 0.12s;
-}
-
-.homeLinks.visible .mainButton:nth-child(3) {
-    animation-delay: 0.24s;
-}
-
-.hero .textBox {
-    animation: heroTextReveal 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-.hero .textBox + .textBox {
-    animation-delay: 0.18s;
+@keyframes buildFallback {
+    to { opacity: 1; }
 }
 
 @keyframes panelGlowOrbit {
@@ -204,18 +203,8 @@
     to { transform: translate3d(11%, 9%, 0) scale(1.12); }
 }
 
-@keyframes buttonEnter {
-    from { opacity: 0; transform: translateX(24px) scale(0.96); }
-    to { opacity: 1; transform: translateX(0) scale(1); }
-}
-
 @keyframes buttonShine {
     to { transform: translateX(130%); }
-}
-
-@keyframes heroTextReveal {
-    from { opacity: 0; transform: translateY(20px); filter: blur(6px); }
-    to { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
 
 @media (max-width: 768px) {
@@ -238,9 +227,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    [data-build] {
+        opacity: 1;
+        animation: none;
+    }
+
     .panel.homePanel::before,
-    .homeLinks.visible .mainButton,
-    .hero .textBox,
     .mainButton:hover::before {
         animation: none;
     }

@@ -1,5 +1,6 @@
 import { useRef, useMemo } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
+import { BUILD_SECONDS } from "./timeline"
 
 function randomEdgePosition(viewport) {
   const hw = viewport.width * 0.5
@@ -31,8 +32,10 @@ export default function Particles({ count = 1500 }) {
 
   const seeded = useRef(false)
 
-  useFrame(() => {
+  useFrame(({ clock }) => {
     if (!points.current) return
+    // The title builds first, then the ambient particles take over.
+    if (clock.elapsedTime < BUILD_SECONDS) return
 
     const geo = points.current.geometry
     const posAttr = geo.attributes.position
@@ -79,6 +82,7 @@ export default function Particles({ count = 1500 }) {
       posAttr.needsUpdate = true
       colAttr.needsUpdate = true
       seeded.current = true
+      points.current.visible = true
       return
     }
     for (let i = 0; i < count; i++) {
@@ -151,7 +155,7 @@ export default function Particles({ count = 1500 }) {
   })
 
   return (
-    <points ref={points}>
+    <points ref={points} visible={false}>
       <bufferGeometry>
         <bufferAttribute
           attach="attributes-position"

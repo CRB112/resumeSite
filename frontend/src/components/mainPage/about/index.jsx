@@ -1,14 +1,6 @@
-import { useEffect} from 'react'
-
-import { setupBottomSlideInAnimation } from "../../animations/script"
-import "../../animations/slideInAndUp.css"
-
 export default function About() {
-    useEffect(() => {
-        return setupBottomSlideInAnimation();
-    }, []);
     return (
-        <section className="panel homePanel homeAbout slide-up">
+        <section className="panel homePanel homeAbout" data-build="panel">
             <h1>About me</h1>
             <p>
                 I am a software engineer studying for a Bachelor of Science in Computer

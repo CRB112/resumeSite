@@ -36,12 +36,16 @@ export default function Content() {
                 <div className="panel pageCard">
                     <h2 className="title">Hackathons</h2>
                     <div className="infoRow">
-                        <div className="left">Start State Halloween Hackathon 2026</div>
-                        <div className="right">Overall winner</div>
+                        <div className="left">Qiskit Fall Fest 2026</div>
+                        <div className="right"><a href="https://github.com/Kent-Brogrammers/Q-Atlas" target="_blank" rel="noreferrer">Q-Atlas</a></div>
+                    </div>
+                    <div className="infoRow">
+                        <div className="left">Stark State Halloween Hackathon 2026</div>
+                        <div className="right">Overall winner · <a href="https://github.com/Kent-Brogrammers/ExitZero" target="_blank" rel="noreferrer">ExitZero</a></div>
                     </div>
                     <div className="infoRow">
                         <div className="left">Kent Hack Enough 2026</div>
-                        <div className="right">SnowFlake API winner</div>
+                        <div className="right">SnowFlake API winner · <a href="https://github.com/Kent-Brogrammers/Spending-saver" target="_blank" rel="noreferrer">Spending-Saver</a></div>
                     </div>
                 </div>
 

@@ -4,7 +4,7 @@ export default function AchievementsButton() {
     const navigate = useNavigate();
     
     return (
-        <button className="mainButton" onClick={() => navigate("/Achievements")}>
+        <button className="mainButton" data-build="button" onClick={() => navigate("/Achievements")}>
             Achievements
         </button>
     )

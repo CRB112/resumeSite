@@ -2,7 +2,7 @@ export default function About() {
     return (
         <section className="panel homePanel homeAbout" data-build="panel">
             <h1>About me</h1>
-            <p>
+            <p data-build="text">
                 I am a software engineer studying for a Bachelor of Science in Computer
                 Science at Kent State University. My work spans full-stack applications,
                 automation, and simulation, using C++, Rust, Python, and React. Recent

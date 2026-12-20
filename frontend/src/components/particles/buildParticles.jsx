@@ -5,27 +5,30 @@ import { advance, flight, isInView, reveal } from "./timeline"
 
 const OFFSCREEN = 12
 
-function drawText(ctx, el, height) {
+// Draws word by word at the browser's own positions, so wrapped lines match.
+function drawText(ctx, el, rect) {
   const style = getComputedStyle(el)
   ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
   ctx.fillStyle = style.color
-  const text = el.textContent
-  const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = ctx.measureText(text)
-  ctx.fillText(text, 0, (height + up - down) / 2)
+  const node = el.firstChild
+  const range = document.createRange()
+  for (const { 0: word, index } of node.data.matchAll(/\S+/g)) {
+    range.setStart(node, index)
+    range.setEnd(node, index + word.length)
+    const { left, top } = range.getBoundingClientRect()
+    ctx.fillText(word, left - rect.left, top - rect.top + ctx.measureText(word).fontBoundingBoxAscent)
+  }
 }
 
-function drawPanel(ctx, el, rect, cell) {
-  const box = (r, radius, fill, stroke) => {
-    ctx.beginPath()
-    ctx.roundRect(r.left - rect.left + cell / 2, r.top - rect.top + cell / 2, r.width - cell, r.height - cell, radius)
-    ctx.fillStyle = fill
-    ctx.fill()
-    ctx.strokeStyle = stroke
-    ctx.lineWidth = cell
-    ctx.stroke()
-  }
-  box(rect, 20, "#2b2740", "#8b5cf6")
-  el.querySelectorAll("button").forEach((b) => box(b.getBoundingClientRect(), 10, "#5b45b8", "#a78bfa"))
+function drawBox(ctx, el, rect, cell) {
+  const [radius, fill, stroke] = el.dataset.build === "button" ? [10, "#5b45b8", "#a78bfa"] : [20, "#2b2740", "#8b5cf6"]
+  ctx.beginPath()
+  ctx.roundRect(cell / 2, cell / 2, rect.width - cell, rect.height - cell, radius)
+  ctx.fillStyle = fill
+  ctx.fill()
+  ctx.strokeStyle = stroke
+  ctx.lineWidth = cell
+  ctx.stroke()
 }
 
 // Draws the element at one pixel per piece, then turns each filled pixel into a piece.
@@ -38,8 +41,8 @@ function samplePieces(el, rect, cell) {
   const ctx = canvas.getContext("2d")
   ctx.translate(0, pad)
   ctx.scale(1 / cell, 1 / cell)
-  if (el.dataset.build === "text") drawText(ctx, el, rect.height)
-  else drawPanel(ctx, el, rect, cell)
+  if (el.dataset.build === "text") drawText(ctx, el, rect)
+  else drawBox(ctx, el, rect, cell)
 
   const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
   const pieces = []
@@ -82,15 +85,18 @@ function step(points, size, scale, delta) {
   const { el } = build
   const rect = el.getBoundingClientRect()
   if (!rect.width) return // the page was left, but the canvas can still draw one more frame
-  const inView = isInView(rect, size.height) || el.contains(document.activeElement)
+  // Anything inside a panel waits for that panel to finish.
+  build.inView = build.host
+    ? build.host.inView && reveal(build.host.time) === 1
+    : isInView(rect, size.height) || el.contains(document.activeElement)
   // A slow frame must not skip the animation.
-  build.time = advance(build.time, Math.min(delta, 0.05), inView)
+  build.time = advance(build.time, Math.min(delta, 0.05), build.inView)
 
   const shown = reveal(build.time)
-  const swipe = el.dataset.build === "panel"
+  const swipe = el.dataset.build !== "text"
   if (swipe) {
     el.style.opacity = shown > 0 ? 1 : 0
-    // Negative insets keep the panel's shadow from being cut off.
+    // Negative insets keep the shadow from being cut off.
     el.style.clipPath = shown < 1 ? `inset(-60px ${(1 - shown) * 100}% -60px -60px)` : ""
     el.style.setProperty("--swipe", shown)
   } else {
@@ -104,7 +110,7 @@ function step(points, size, scale, delta) {
 
   const position = points.geometry.attributes.position
   build.pieces.forEach((piece, i) => {
-    // The swipe has passed this piece, so the real panel replaces it.
+    // The swipe has passed this piece, so the real element replaces it.
     if (swipe && piece.x < shown * rect.width) return position.setXYZ(i, 1e5, 0, 0)
     const k = flight(build.time, piece.stagger)
     const x = piece.startX + (rect.left + piece.x - piece.startX) * k
@@ -139,7 +145,9 @@ export default function BuildParticles() {
       points.frustumCulled = false
       parent.add(points)
       el.style.animation = "none" // cancels the CSS fallback that shows the element if WebGL never starts
-      points.userData = { el, cell, time: 0, pieces: [], width: 0, height: 0 }
+      const hostEl = el.parentElement.closest("[data-build]")
+      const host = parent.children.find((other) => other.userData.el === hostEl)?.userData
+      points.userData = { el, host, cell, time: 0, pieces: [], width: 0, height: 0 }
     }
 
     return () => {

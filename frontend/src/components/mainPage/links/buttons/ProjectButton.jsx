@@ -4,7 +4,7 @@ export default function ProjectsButton() {
     const navigate = useNavigate();
     
     return (
-        <button className="mainButton" onClick={() => navigate("/Projects")}>
+        <button className="mainButton" data-build="button" onClick={() => navigate("/Projects")}>
             Projects
         </button>
     )

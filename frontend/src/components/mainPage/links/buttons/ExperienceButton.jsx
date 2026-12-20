@@ -4,7 +4,7 @@ export default function ExperienceButton() {
     const navigate = useNavigate();
     
     return (
-        <button className="mainButton" onClick={() => navigate("/Experience")}>
+        <button className="mainButton" data-build="button" onClick={() => navigate("/Experience")}>
             Experience
         </button>
     )

@@ -80,6 +80,37 @@ function resample(points, rect) {
     .setAttribute("color", new THREE.BufferAttribute(new Float32Array(colors), 3))
 }
 
+// Traces a glowing line around a freshly revealed element, then removes itself.
+function fireLaser(el) {
+  if (el.matches(".heroSubtitle")) return // the title's laser goes around both lines
+  const isText = el.dataset.build === "text"
+  const gap = isText ? 6 : 0
+  let rect = el.getBoundingClientRect()
+  if (isText) {
+    // Measure the letters, which can be taller than their line box.
+    const range = document.createRange()
+    range.selectNodeContents(el.closest(".hero") ?? el)
+    rect = range.getBoundingClientRect()
+  }
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "rect")
+  svg.classList.add("laser")
+  svg.setAttribute("aria-hidden", "true")
+  Object.assign(svg.style, {
+    left: `${rect.left + scrollX - gap}px`,
+    top: `${rect.top + scrollY - gap}px`,
+    width: `${rect.width + gap * 2}px`,
+    height: `${rect.height + gap * 2}px`,
+  })
+  line.setAttribute("width", "100%")
+  line.setAttribute("height", "100%")
+  line.setAttribute("rx", parseFloat(getComputedStyle(el).borderRadius) || 8)
+  line.setAttribute("pathLength", 1)
+  line.addEventListener("animationend", () => svg.remove())
+  svg.append(line)
+  document.body.append(svg)
+}
+
 function step(points, size, scale, delta) {
   const build = points.userData
   const { el } = build
@@ -89,10 +120,12 @@ function step(points, size, scale, delta) {
   build.inView = build.host
     ? build.host.inView && reveal(build.host.time) === 1
     : isInView(rect, size.height) || el.contains(document.activeElement)
+  const wasShown = reveal(build.time) === 1
   // A slow frame must not skip the animation.
   build.time = advance(build.time, Math.min(delta, 0.05), build.inView)
 
   const shown = reveal(build.time)
+  if (shown === 1 && !wasShown) fireLaser(el)
   const swipe = el.dataset.build !== "text"
   if (swipe) {
     el.style.opacity = shown > 0 ? 1 : 0
@@ -151,6 +184,7 @@ export default function BuildParticles() {
     }
 
     return () => {
+      document.querySelectorAll(".laser").forEach((laser) => laser.remove())
       for (const points of [...parent.children]) {
         const { el } = points.userData
         parent.remove(points)

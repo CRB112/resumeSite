@@ -1,4 +1,6 @@
 import { Children, useEffect, useLayoutEffect, useRef, useState } from "react"
+import Chevron from "../chevron/Chevron"
+import ScrollChevron from "../chevron/ScrollChevron"
 import { PERSPECTIVE, ringPose, toTransform } from "./pose"
 import "./carousel.css"
 
@@ -13,6 +15,23 @@ function arrange(cards, position) {
     card.style.zIndex = Math.round(pose.front * 100)
     card.style.setProperty("--shade", pose.shade)
   })
+}
+
+function Card({ children, active, label }) {
+  const scroller = useRef(null)
+  return (
+    <div
+      className="carouselCard"
+      data-build="panel"
+      inert={!active}
+      role="group"
+      aria-roledescription="slide"
+      aria-label={label}
+    >
+      <div className="cardScroll" ref={scroller}>{children}</div>
+      <ScrollChevron targetRef={scroller} />
+    </div>
+  )
 }
 
 export default function Carousel({ label, children }) {
@@ -71,7 +90,7 @@ export default function Carousel({ label, children }) {
         style={{ perspective: PERSPECTIVE }}
         onClick={(e) => {
           // Cards at the sides are inert, so a click on one lands here.
-          if (!e.target.closest(".carouselCard")) turn(e.clientX > innerWidth / 2 ? 1 : -1)
+          if (!e.target.closest(".carouselCard, .chevron")) turn(e.clientX > innerWidth / 2 ? 1 : -1)
         }}
         onTouchStart={(e) => { touchX.current = e.touches[0].clientX }}
         onTouchEnd={(e) => {
@@ -80,24 +99,14 @@ export default function Carousel({ label, children }) {
         }}
       >
         {slides.map((slide, i) => (
-          <div
-            className="carouselCard"
-            data-build="panel"
-            key={slide.key}
-            inert={i !== active}
-            role="group"
-            aria-roledescription="slide"
-            aria-label={`${i + 1} of ${slides.length}`}
-          >
-            {slide}
-          </div>
+          <Card key={slide.key} active={i === active} label={`${i + 1} of ${slides.length}`}>{slide}</Card>
         ))}
+        <Chevron direction="left" label="Previous" onClick={() => turn(-1)} />
+        <Chevron direction="right" label="Next" onClick={() => turn(1)} />
       </div>
       <div className="carouselControls">
-        <button type="button" onClick={() => turn(-1)}>← Previous</button>
         <span aria-live={auto ? "off" : "polite"}>{active + 1} / {slides.length}</span>
         <button type="button" onClick={() => setAuto((value) => !value)}>{auto ? "Pause" : "Rotate"}</button>
-        <button type="button" onClick={() => turn(1)}>Next →</button>
       </div>
     </section>
   )

@@ -41,15 +41,38 @@
     opacity: var(--shade, 0);
 }
 
-.carouselCard > * {
+.cardScroll {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 14px;
     min-height: 0;
-    padding: clamp(20px, 5vw, 32px);
     overflow-y: auto;
 }
+
+.cardScroll > * {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 14px;
+    padding: clamp(20px, 5vw, 32px);
+}
+
+.carouselCard > .chevron {
+    position: absolute;
+    bottom: 4px;
+    left: calc(50% - 20px);
+    background: rgba(31, 32, 43, 0.85);
+}
+
+/* Beside the cards: in the page margin on phones, just outside the ring on wide screens. */
+.carouselStage > .chevron {
+    position: absolute;
+    z-index: 101;
+    top: calc(50% - 20px);
+}
+
+.carouselStage > .chevron-left { left: max(-4.5vw, 50% - 590px); }
+.carouselStage > .chevron-right { right: max(-4.5vw, 50% - 590px); }
 
 .carouselCard h2 {
     margin: 0;
@@ -84,11 +107,6 @@
 
 .carouselControls button:hover {
     border-color: var(--portfolio-accent);
-}
-
-@media (max-width: 480px) {
-    .carouselControls { gap: 8px; }
-    .carouselControls button { padding: 0 10px; font-size: 0.85rem; }
 }
 
 @media (min-width: 769px) {

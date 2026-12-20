@@ -1,5 +1,6 @@
 import { useRef, useMemo } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
+import { PARTICLE_SIZE, randomColor } from "./ambient"
 
 function randomEdgePosition(viewport) {
   const hw = viewport.width * 0.5
@@ -23,8 +24,6 @@ export default function Particles({ count = 1500, ambientRef }) {
 
   const positions = useMemo(() => new Float32Array(count * 3), [count])
   const colors = useMemo(() => new Float32Array(count * 3), [count])
-  const isBlue = useRef(new Uint8Array(count))
-
 
   const velocities = useRef(new Float32Array(count * 3))
   const lifetimes = useRef(new Float32Array(count).fill(1))
@@ -49,25 +48,14 @@ export default function Particles({ count = 1500, ambientRef }) {
     if (!seeded.current && viewport.width > 0) {
       for (let i = 0; i < count; i++) {
         const i3 = i * 3
-        const [x, y, z] = randomEdgePosition(viewport)
+        // Already spread over the whole screen, so the title has something to pull in.
+        const [x, y, z] = [(Math.random() - 0.5) * viewport.width, (Math.random() - 0.5) * viewport.height, 0]
       
         pos[i3] = x
         pos[i3 + 1] = y
         pos[i3 + 2] = z
 
-        const blue = Math.floor(Math.random() * 5) === 0
-        isBlue.current[i] = blue ? 1 : 0
-        
-        if (blue) {
-          col[i3] = 0.1
-          col[i3 + 1] = 0.1
-          col[i3 + 2] = .6
-        } else {
-          const gray = 0.05 + Math.random() * .05
-          col[i3] = gray
-          col[i3 + 1] = gray
-          col[i3 + 2] = gray
-        }
+        col.set(randomColor(), i3)
 
         vel[i3] = (Math.random() - 0.5) * 0.02
         vel[i3 + 1] = (Math.random() - 0.5) * 0.02
@@ -95,19 +83,7 @@ export default function Particles({ count = 1500, ambientRef }) {
         pos[i3 + 1] = y
         pos[i3 + 2] = z
 
-        const blue = Math.floor(Math.random() * 5) === 0
-        isBlue.current[i] = blue ? 1 : 0
-        
-        if (blue) {
-          col[i3] = 0.1
-          col[i3 + 1] = 0.1
-          col[i3 + 2] = .6
-        } else {
-          const gray = 0.05 + Math.random() * 0.05
-          col[i3] = gray
-          col[i3 + 1] = gray
-          col[i3 + 2] = gray
-        }
+        col.set(randomColor(), i3)
 
         vel[i3] = (Math.random() - 0.5) * 0.04
         vel[i3 + 1] = (Math.random() - 0.5) * 0.04
@@ -170,7 +146,7 @@ export default function Particles({ count = 1500, ambientRef }) {
 
       <pointsMaterial
         vertexColors
-        size={0.05}
+        size={PARTICLE_SIZE}
         sizeAttenuation
         transparent
       />

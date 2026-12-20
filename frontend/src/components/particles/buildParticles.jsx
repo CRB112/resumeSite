@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
-import { takeAmbient } from "./ambient"
+import { PARTICLE_SIZE, randomColor, takeAmbient } from "./ambient"
 import { BUILD_SECONDS, END, advance, flight, isInView, laserLap, pop } from "./timeline"
 
 const OFFSCREEN = 12
+const INTRO_SECONDS = 0.7 // the background is seen on its own before the title pulls it in
 
 // Draws word by word at the browser's own positions, so wrapped lines match.
 function drawText(ctx, el, rect) {
@@ -64,7 +65,8 @@ function samplePieces(el, rect, cell) {
       x: ((p % canvas.width) + 0.5) * cell,
       y: (Math.floor(p / canvas.width) - pad + 0.5) * cell,
       ...randomEdge(),
-      stagger: Math.random(),
+      startColor: randomColor(),
+      stagger: 0.3 + Math.random() * 0.7,
     })
     const shade = (alpha * (0.75 + Math.random() * 0.25)) / 255
     const color = new THREE.Color().setRGB(data[i] * shade, data[i + 1] * shade, data[i + 2] * shade, THREE.SRGBColorSpace)
@@ -143,17 +145,18 @@ function tick(build, size, delta) {
   return before === 0 && build.time > 0
 }
 
-// Swaps in particles already drifting around the scene; the other pieces still come from the edges.
+// Swaps in particles already drifting around the scene. They move first; the rest follow from the edges.
 function recruit(build, taken, size, scale) {
   taken.forEach(({ x, y, color }, i) => {
     const piece = build.pieces[Math.floor((i * build.pieces.length) / taken.length)]
     piece.startX = x / scale + size.width / 2
     piece.startY = size.height / 2 - y / scale
     piece.startColor = color
+    piece.stagger = Math.random() * 0.4
   })
 }
 
-function draw(points, size, scale) {
+function draw(points, size, scale, cameraZ) {
   const build = points.userData
   const { el } = build
   const rect = el.getBoundingClientRect()
@@ -173,6 +176,10 @@ function draw(points, size, scale) {
   if (!strength && (rect.width !== build.width || rect.height !== build.height)) resample(points, rect)
   points.material.color.setScalar(1 + strength * 20)
 
+  // Pieces fly at the size of a background particle and reach brick size as they land.
+  const flying = (PARTICLE_SIZE * size.height) / 2 / cameraZ
+  points.material.size = flying + (build.brick - flying) * Math.min(1, build.time / BUILD_SECONDS) ** 4
+
   const centerX = rect.left + rect.width / 2
   const centerY = rect.top + rect.height / 2
   const { position, color } = points.geometry.attributes
@@ -181,10 +188,8 @@ function draw(points, size, scale) {
     const x = piece.startX + (centerX + (piece.x - build.width / 2) * grow - piece.startX) * k
     const y = piece.startY + (centerY + (piece.y - build.height / 2) * grow - piece.startY) * k
     position.setXYZ(i, (x - size.width / 2) * scale, (size.height / 2 - y) * scale, 0)
-    if (piece.startColor) {
-      const [r, g, b] = piece.startColor.map((from, c) => from + (build.colors[i * 3 + c] - from) * k)
-      color.setXYZ(i, r, g, b)
-    }
+    const [r, g, b] = piece.startColor.map((from, c) => from + (build.colors[i * 3 + c] - from) * k ** 4)
+    color.setXYZ(i, r, g, b)
   })
   position.needsUpdate = true
   color.needsUpdate = true
@@ -199,11 +204,10 @@ export default function BuildParticles({ ambientRef }) {
     const parent = group.current
 
     for (const el of document.querySelectorAll("[data-build]")) {
-      const cell = el.dataset.build === "text" ? Math.max(2, Math.round(parseFloat(getComputedStyle(el).fontSize) / 18)) : 8
+      const cell = el.dataset.build === "text" ? Math.max(2, Math.round(parseFloat(getComputedStyle(el).fontSize) / 18)) : 12
       const points = new THREE.Points(
         new THREE.BufferGeometry(),
         new THREE.PointsMaterial({
-          size: cell - (cell > 3 ? 1 : 0.5),
           sizeAttenuation: false,
           vertexColors: true,
           transparent: true,
@@ -218,7 +222,7 @@ export default function BuildParticles({ ambientRef }) {
       const host = parent.children.find((other) => other.userData.el === hostEl)?.userData
       // The title's laser goes around both hero lines.
       const laser = el.matches(".heroSubtitle") ? null : createLaser(el)
-      points.userData = { el, host, laser, cell, time: 0, pieces: [], width: 0, height: 0 }
+      points.userData = { el, host, laser, cell, brick: cell - (cell > 3 ? 1 : 0.5), time: 0, pieces: [], width: 0, height: 0 }
     }
 
     return () => {
@@ -233,9 +237,9 @@ export default function BuildParticles({ ambientRef }) {
     }
   }, [])
 
-  useFrame(({ size, viewport }, delta) => {
+  useFrame(({ size, viewport, camera, clock }, delta) => {
     const ambient = ambientRef.current
-    if (!ambient) return
+    if (!ambient || clock.elapsedTime < INTRO_SECONDS) return
     const all = group.current.children
     const scale = viewport.width / size.width
 
@@ -247,7 +251,7 @@ export default function BuildParticles({ ambientRef }) {
       resample(points, build.el.getBoundingClientRect())
       recruit(build, takeAmbient(ambient, Math.min(share, build.pieces.length), viewport), size, scale)
     })
-    all.forEach((points) => draw(points, size, scale))
+    all.forEach((points) => draw(points, size, scale, camera.position.z))
   })
 
   return <group ref={group} />

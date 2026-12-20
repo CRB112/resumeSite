@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
-import { END, advance, flight, isInView, laserLap, pop } from "./timeline"
+import { takeAmbient } from "./ambient"
+import { BUILD_SECONDS, END, advance, flight, isInView, laserLap, pop } from "./timeline"
 
 const OFFSCREEN = 12
 
@@ -31,6 +32,14 @@ function drawBox(ctx, el, rect, cell) {
   ctx.stroke()
 }
 
+function randomEdge() {
+  const along = Math.random()
+  const far = Math.random() < 0.5
+  return Math.random() < 0.5
+    ? { startX: far ? innerWidth + OFFSCREEN : -OFFSCREEN, startY: along * innerHeight }
+    : { startX: along * innerWidth, startY: far ? innerHeight + OFFSCREEN : -OFFSCREEN }
+}
+
 // Draws the element at one pixel per piece, then turns each filled pixel into a piece.
 function samplePieces(el, rect, cell) {
   // Letters can be taller than their line box, so sample past its top and bottom.
@@ -51,14 +60,10 @@ function samplePieces(el, rect, cell) {
     const alpha = data[i + 3] / 255
     if (alpha < 0.25) continue
     const p = i / 4
-    const fromSide = Math.random() < 0.5
-    const along = Math.random()
-    const far = Math.random() < 0.5
     pieces.push({
       x: ((p % canvas.width) + 0.5) * cell,
       y: (Math.floor(p / canvas.width) - pad + 0.5) * cell,
-      startX: fromSide ? (far ? innerWidth + OFFSCREEN : -OFFSCREEN) : along * innerWidth,
-      startY: fromSide ? along * innerHeight : far ? innerHeight + OFFSCREEN : -OFFSCREEN,
+      ...randomEdge(),
       stagger: Math.random(),
     })
     const shade = (alpha * (0.75 + Math.random() * 0.25)) / 255
@@ -72,6 +77,7 @@ function resample(points, rect) {
   const build = points.userData
   const { pieces, colors } = samplePieces(build.el, rect, build.cell)
   build.pieces = pieces
+  build.colors = colors
   build.width = rect.width
   build.height = rect.height
   points.geometry.dispose()
@@ -119,17 +125,39 @@ function drawLaser({ el, laser, time }) {
   })
 }
 
-function step(points, size, scale, delta) {
-  const build = points.userData
+// Moves the clock on, and returns true on the frame a build starts.
+function tick(build, size, delta) {
   const { el } = build
   const rect = el.getBoundingClientRect()
-  if (!rect.width) return // the page was left, but the canvas can still draw one more frame
+  if (!rect.width) return false // the page was left, but the canvas can still draw one more frame
+  el.style.animation = "none" // cancels the CSS fallback that shows the element if WebGL never starts
   // Anything inside a panel waits for that panel to finish.
   build.inView = build.host
     ? build.host.inView && build.host.time === END
     : isInView(rect, size.height) || el.contains(document.activeElement)
   // A slow frame must not skip the animation.
-  build.time = advance(build.time, Math.min(delta, 0.05), build.inView)
+  const before = build.time
+  build.time = advance(before, Math.min(delta, 0.05), build.inView)
+  // A finished element breaks up and leaves by the edges.
+  if (before >= BUILD_SECONDS && build.time < BUILD_SECONDS) build.pieces.forEach((piece) => Object.assign(piece, randomEdge()))
+  return before === 0 && build.time > 0
+}
+
+// Swaps in particles already drifting around the scene; the other pieces still come from the edges.
+function recruit(build, taken, size, scale) {
+  taken.forEach(({ x, y, color }, i) => {
+    const piece = build.pieces[Math.floor((i * build.pieces.length) / taken.length)]
+    piece.startX = x / scale + size.width / 2
+    piece.startY = size.height / 2 - y / scale
+    piece.startColor = color
+  })
+}
+
+function draw(points, size, scale) {
+  const build = points.userData
+  const { el } = build
+  const rect = el.getBoundingClientRect()
+  if (!rect.width) return
 
   const { solid, strength } = pop(build.time)
   const grow = 1 + strength * 0.05
@@ -147,18 +175,23 @@ function step(points, size, scale, delta) {
 
   const centerX = rect.left + rect.width / 2
   const centerY = rect.top + rect.height / 2
-  const position = points.geometry.attributes.position
+  const { position, color } = points.geometry.attributes
   build.pieces.forEach((piece, i) => {
     const k = flight(build.time, piece.stagger)
     const x = piece.startX + (centerX + (piece.x - build.width / 2) * grow - piece.startX) * k
     const y = piece.startY + (centerY + (piece.y - build.height / 2) * grow - piece.startY) * k
     position.setXYZ(i, (x - size.width / 2) * scale, (size.height / 2 - y) * scale, 0)
+    if (piece.startColor) {
+      const [r, g, b] = piece.startColor.map((from, c) => from + (build.colors[i * 3 + c] - from) * k)
+      color.setXYZ(i, r, g, b)
+    }
   })
   position.needsUpdate = true
+  color.needsUpdate = true
 }
 
 // Assembles every [data-build] element out of particles, then hands over to the real element.
-export default function BuildParticles() {
+export default function BuildParticles({ ambientRef }) {
   const group = useRef()
 
   useEffect(() => {
@@ -181,7 +214,6 @@ export default function BuildParticles() {
       )
       points.frustumCulled = false
       parent.add(points)
-      el.style.animation = "none" // cancels the CSS fallback that shows the element if WebGL never starts
       const hostEl = el.parentElement.closest("[data-build]")
       const host = parent.children.find((other) => other.userData.el === hostEl)?.userData
       // The title's laser goes around both hero lines.
@@ -202,7 +234,20 @@ export default function BuildParticles() {
   }, [])
 
   useFrame(({ size, viewport }, delta) => {
-    group.current.children.forEach((points) => step(points, size, viewport.width / size.width, delta))
+    const ambient = ambientRef.current
+    if (!ambient) return
+    const all = group.current.children
+    const scale = viewport.width / size.width
+
+    const starting = all.filter((points) => tick(points.userData, size, delta))
+    // Elements that start together share the particles on screen.
+    const share = Math.ceil(ambient.lifetimes.length / starting.length)
+    starting.forEach((points) => {
+      const build = points.userData
+      resample(points, build.el.getBoundingClientRect())
+      recruit(build, takeAmbient(ambient, Math.min(share, build.pieces.length), viewport), size, scale)
+    })
+    all.forEach((points) => draw(points, size, scale))
   })
 
   return <group ref={group} />

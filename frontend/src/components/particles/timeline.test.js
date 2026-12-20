@@ -22,7 +22,8 @@ test("the timeline ends exactly at END and scatters without replaying the pop", 
   assert.equal(advance(0, 1, false), 0)
 })
 
-test("elements near the screen edge count as gone", () => {
+test("elements leaving over the screen edge count as gone, but a header at the top does not", () => {
+  assert.equal(isInView({ top: 24, bottom: 80 }, 1000), true)
   assert.equal(isInView({ top: 400, bottom: 500 }, 1000), true)
   assert.equal(isInView({ top: 900, bottom: 1300 }, 1000), false)
   assert.equal(isInView({ top: -400, bottom: 100 }, 1000), false)

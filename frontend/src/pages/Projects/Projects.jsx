@@ -1,25 +1,20 @@
-import { useEffect } from "react"
-import { Link } from "react-router-dom"
-
-import ShiningPlanks from "../../components/animations/shiningPlanks"
-import { setupBottomSlideInAnimation } from "../../components/animations/script"
-import "../../components/animations/slideInAndUp.css"
-import Content from "./content"
-import ContactDetails from "../../components/ContactDetails"
+import CarouselPage from "../CarouselPage"
+import projects from "./projects.json"
 
 export default function Projects() {
-    useEffect(() => setupBottomSlideInAnimation(), [])
     return (
-        <div className="content projectsPage">
-            <ShiningPlanks />
-            <div className="panel pagePanel projectsPanel slide-up">
-                <header className="pageHeader">
-                    <h1>Projects</h1>
-                    <Link className="homeButton" to="/">← Home</Link>
-                </header>
-                <Content />
-                <ContactDetails />
-            </div>
-        </div>
+        <CarouselPage title="Projects">
+            {projects.map((project) => (
+                <article className="projectCard" key={project.title}>
+                    <h2>{project.title}</h2>
+                    <p className="cardNote">{project.stack}</p>
+                    <p>{project.description}</p>
+                    <a href={project.link} target="_blank" rel="noreferrer">
+                        View on GitHub <span aria-hidden="true">↗</span>
+                        <span className="sr-only">: {project.title} (opens in a new tab)</span>
+                    </a>
+                </article>
+            ))}
+        </CarouselPage>
     )
 }

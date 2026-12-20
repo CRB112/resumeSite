@@ -1,6 +1,6 @@
 import { useRef, useMemo } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
-import { PARTICLE_SIZE, randomColor } from "./ambient"
+import { COUNT, DEBRIS, GONE, PARTICLE_SIZE, randomColor } from "./ambient"
 
 function randomEdgePosition(viewport) {
   const hw = viewport.width * 0.5
@@ -18,7 +18,8 @@ function randomEdgePosition(viewport) {
   }
 }
 
-export default function Particles({ count = 1500, ambientRef }) {
+export default function Particles({ ambientRef }) {
+  const count = COUNT + DEBRIS
   const points = useRef()
   const { mouse, viewport } = useThree()
 
@@ -48,6 +49,10 @@ export default function Particles({ count = 1500, ambientRef }) {
     if (!seeded.current && viewport.width > 0) {
       for (let i = 0; i < count; i++) {
         const i3 = i * 3
+        if (i >= COUNT) {
+          pos[i3] = GONE
+          continue
+        }
         // Already spread over the whole screen, so the title has something to pull in.
         const [x, y, z] = [(Math.random() - 0.5) * viewport.width, (Math.random() - 0.5) * viewport.height, 0]
       
@@ -67,7 +72,7 @@ export default function Particles({ count = 1500, ambientRef }) {
       posAttr.needsUpdate = true
       colAttr.needsUpdate = true
       seeded.current = true
-      ambientRef.current = { positions: pos, colors: col, velocities: vel, lifetimes: life }
+      ambientRef.current = { positions: pos, colors: col, velocities: vel, lifetimes: life, nextDebris: 0 }
       return
     }
     for (let i = 0; i < count; i++) {
@@ -75,6 +80,10 @@ export default function Particles({ count = 1500, ambientRef }) {
 
       life[i] += 0.002
       if (life[i] >= 1) {
+        if (i >= COUNT) {
+          pos[i3] = GONE
+          continue
+        }
         life[i] = 0
 
         const [x, y, z] = randomEdgePosition(viewport)
@@ -105,8 +114,10 @@ export default function Particles({ count = 1500, ambientRef }) {
       pos[i3] += vel[i3]
       pos[i3 + 1] += vel[i3 + 1]
 
-      vel[i3] *= 0.995
-      vel[i3 + 1] *= 0.995
+      // Fast pieces from an explosion slow down quickly, then drift like the rest.
+      const drag = Math.hypot(vel[i3], vel[i3 + 1]) > 0.03 ? 0.94 : 0.995
+      vel[i3] *= drag
+      vel[i3 + 1] *= drag
 
       const baseR = col[i3]
       const baseG = col[i3 + 1]
@@ -128,7 +139,7 @@ export default function Particles({ count = 1500, ambientRef }) {
   })
 
   return (
-    <points ref={points}>
+    <points ref={points} frustumCulled={false}>
       <bufferGeometry>
         <bufferAttribute
           attach="attributes-position"

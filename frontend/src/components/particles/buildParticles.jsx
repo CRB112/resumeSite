@@ -1,11 +1,13 @@
 import { useEffect, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
-import { PARTICLE_SIZE, randomColor, takeAmbient } from "./ambient"
+import { PERSPECTIVE, project } from "../carousel/pose"
+import { PARTICLE_SIZE, addDebris, countVisible, isOnScreen, randomColor, takeAmbient } from "./ambient"
 import { BUILD_SECONDS, END, advance, flight, isInView, laserLap, pop } from "./timeline"
 
 const OFFSCREEN = 12
-const INTRO_SECONDS = 0.7 // the background is seen on its own before the title pulls it in
+const DRIFT_SECONDS = 0.7 // loose particles are seen on their own before a page pulls them in
+const FLAT = { x: 0, y: 0, z: 0, yaw: 0, shade: 0 }
 
 // Draws word by word at the browser's own positions, so wrapped lines match.
 function drawText(ctx, el, rect) {
@@ -77,11 +79,12 @@ function samplePieces(el, rect, cell) {
 
 function resample(points, rect) {
   const build = points.userData
-  const { pieces, colors } = samplePieces(build.el, rect, build.cell)
+  const { offsetWidth: width, offsetHeight: height } = build.el // unlike rect, not distorted by 3D or the pop
+  const { pieces, colors } = samplePieces(build.el, { left: rect.left, top: rect.top, width, height }, build.cell)
   build.pieces = pieces
   build.colors = colors
-  build.width = rect.width
-  build.height = rect.height
+  build.width = width
+  build.height = height
   points.geometry.dispose()
   points.geometry = new THREE.BufferGeometry()
     .setAttribute("position", new THREE.BufferAttribute(new Float32Array(pieces.length * 3), 3))
@@ -98,7 +101,9 @@ function createLaser(el) {
   line.setAttribute("rx", parseFloat(getComputedStyle(el).borderRadius) || 8)
   line.setAttribute("pathLength", 1)
   svg.append(line)
-  document.body.append(svg)
+  // On a card it sits beside the card, so it can share its 3D position.
+  const parent = el.pose ? el.parentElement : document.body
+  parent.append(svg)
   return svg
 }
 
@@ -106,6 +111,23 @@ function drawLaser({ el, laser, time }) {
   const lap = laserLap(time)
   laser.style.display = lap > 0 && time < END ? "block" : "none"
   if (laser.style.display === "none") return
+
+  const { solid, strength } = pop(time)
+  laser.style.opacity = solid ? strength : 1
+  laser.style.strokeDashoffset = 1 - lap
+  if (el.pose) {
+    const { transform, scale, zIndex } = el.style
+    Object.assign(laser.style, {
+      left: `${el.offsetLeft}px`,
+      top: `${el.offsetTop}px`,
+      width: `${el.offsetWidth}px`,
+      height: `${el.offsetHeight}px`,
+      transform,
+      scale,
+      zIndex,
+    })
+    return
+  }
 
   const isText = el.dataset.build === "text"
   const gap = isText ? 6 : 0
@@ -116,14 +138,11 @@ function drawLaser({ el, laser, time }) {
     range.selectNodeContents(el.closest(".hero") ?? el)
     rect = range.getBoundingClientRect()
   }
-  const { solid, strength } = pop(time)
   Object.assign(laser.style, {
     left: `${rect.left + scrollX - gap}px`,
     top: `${rect.top + scrollY - gap}px`,
     width: `${rect.width + gap * 2}px`,
     height: `${rect.height + gap * 2}px`,
-    strokeDashoffset: 1 - lap,
-    opacity: solid ? strength : 1,
   })
 }
 
@@ -156,11 +175,42 @@ function recruit(build, taken, size, scale) {
   })
 }
 
+// Returns a function giving the screen position where a piece belongs.
+function placer({ el, center, width, height }, grow) {
+  const pose = el.pose ?? FLAT
+  return (piece) => {
+    const [x, y] = project(pose, piece.x - width / 2, piece.y - height / 2)
+    return [center.x + x * grow, center.y + y * grow]
+  }
+}
+
+// Breaks whatever is on screen into debris flying away from its centre.
+function explode(build, { ambient, size, scale, viewport }) {
+  if (!build.time || !build.center) return
+  const place = placer(build, 1)
+  const every = Math.ceil(build.pieces.length / 2000)
+  for (let i = 0; i < build.pieces.length; i += every) {
+    const piece = build.pieces[i]
+    const k = flight(build.time, piece.stagger)
+    const [endX, endY] = place(piece)
+    const x = (piece.startX + (endX - piece.startX) * k - size.width / 2) * scale
+    const y = (size.height / 2 - piece.startY - (endY - piece.startY) * k) * scale
+    if (!isOnScreen(x, y, viewport)) continue
+    const away = Math.atan2(build.height / 2 - piece.y, piece.x - build.width / 2) + (Math.random() - 0.5) * 1.5
+    const speed = 0.03 + Math.random() * 0.17
+    addDebris(ambient, x, y, Math.cos(away) * speed, Math.sin(away) * speed, build.colors.slice(i * 3, i * 3 + 3))
+  }
+}
+
 function draw(points, size, scale, cameraZ) {
   const build = points.userData
   const { el } = build
   const rect = el.getBoundingClientRect()
   if (!rect.width) return
+
+  // Cards share the centre of their stage; their pose moves them from there.
+  const box = el.pose ? el.parentElement.getBoundingClientRect() : rect
+  build.center = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
 
   const { solid, strength } = pop(build.time)
   const grow = 1 + strength * 0.05
@@ -172,21 +222,21 @@ function draw(points, size, scale, cameraZ) {
   points.visible = build.time > 0 && !solid
   if (!points.visible) return
 
-  // While popping, the element's own size is stretched, so keep the pieces already sampled.
-  if (!strength && (rect.width !== build.width || rect.height !== build.height)) resample(points, rect)
-  points.material.color.setScalar(1 + strength * 20)
+  if (el.offsetWidth !== build.width || el.offsetHeight !== build.height) resample(points, rect)
+  const { z, shade } = el.pose ?? FLAT
+  points.material.color.setScalar((1 + strength * 20) * (1 - shade))
 
   // Pieces fly at the size of a background particle and reach brick size as they land.
   const flying = (PARTICLE_SIZE * size.height) / 2 / cameraZ
-  points.material.size = flying + (build.brick - flying) * Math.min(1, build.time / BUILD_SECONDS) ** 4
+  points.material.size = flying + (build.brick * (PERSPECTIVE / (PERSPECTIVE - z)) - flying) * Math.min(1, build.time / BUILD_SECONDS) ** 4
 
-  const centerX = rect.left + rect.width / 2
-  const centerY = rect.top + rect.height / 2
+  const place = placer(build, grow)
   const { position, color } = points.geometry.attributes
   build.pieces.forEach((piece, i) => {
     const k = flight(build.time, piece.stagger)
-    const x = piece.startX + (centerX + (piece.x - build.width / 2) * grow - piece.startX) * k
-    const y = piece.startY + (centerY + (piece.y - build.height / 2) * grow - piece.startY) * k
+    const [endX, endY] = place(piece)
+    const x = piece.startX + (endX - piece.startX) * k
+    const y = piece.startY + (endY - piece.startY) * k
     position.setXYZ(i, (x - size.width / 2) * scale, (size.height / 2 - y) * scale, 0)
     const [r, g, b] = piece.startColor.map((from, c) => from + (build.colors[i * 3 + c] - from) * k ** 4)
     color.setXYZ(i, r, g, b)
@@ -196,12 +246,15 @@ function draw(points, size, scale, cameraZ) {
 }
 
 // Assembles every [data-build] element out of particles, then hands over to the real element.
-export default function BuildParticles({ ambientRef }) {
+export default function BuildParticles({ ambientRef, page }) {
   const group = useRef()
+  const view = useRef(null)
+  const drift = useRef(0)
 
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
     const parent = group.current
+    drift.current = DRIFT_SECONDS
 
     for (const el of document.querySelectorAll("[data-build]")) {
       const cell = el.dataset.build === "text" ? Math.max(2, Math.round(parseFloat(getComputedStyle(el).fontSize) / 18)) : 12
@@ -228,6 +281,7 @@ export default function BuildParticles({ ambientRef }) {
     return () => {
       for (const points of [...parent.children]) {
         const { el, laser } = points.userData
+        if (view.current) explode(points.userData, view.current)
         laser?.remove()
         parent.remove(points)
         points.geometry.dispose()
@@ -235,17 +289,20 @@ export default function BuildParticles({ ambientRef }) {
         el.style.animation = el.style.opacity = el.style.scale = el.style.filter = ""
       }
     }
-  }, [])
+  }, [ambientRef, page])
 
-  useFrame(({ size, viewport, camera, clock }, delta) => {
+  useFrame(({ size, viewport, camera }, delta) => {
     const ambient = ambientRef.current
-    if (!ambient || clock.elapsedTime < INTRO_SECONDS) return
+    if (!ambient) return
     const all = group.current.children
     const scale = viewport.width / size.width
+    view.current = { ambient, size, scale, viewport }
+    drift.current -= Math.min(delta, 0.05)
+    if (drift.current > 0) return
 
     const starting = all.filter((points) => tick(points.userData, size, delta))
     // Elements that start together share the particles on screen.
-    const share = Math.ceil(ambient.lifetimes.length / starting.length)
+    const share = starting.length && Math.ceil(countVisible(ambient, viewport) / starting.length)
     starting.forEach((points) => {
       const build = points.userData
       resample(points, build.el.getBoundingClientRect())

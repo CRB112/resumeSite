@@ -1,19 +1,39 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useLayoutEffect } from "react";
+import { BrowserRouter, Routes, Route, useLocation, useNavigationType } from "react-router-dom";
 
+import ParticleBackground from "./components/particles";
 import Home from "./pages/Home";
 import Projects from "./pages/Projects/Projects"
 import Achievements  from "./pages/Achievements/Achievements"
 import Experience from "./pages/Experience/Experience"
 
-export default function App() {
+function Pages() {
+  const { pathname } = useLocation();
+  const navigation = useNavigationType();
+
+  // New pages start at the top; back and forward keep the browser's own position.
+  useLayoutEffect(() => {
+    if (navigation !== "POP") window.scrollTo(0, 0);
+  }, [pathname, navigation]);
+
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <>
+      {/* Outside the routes, so one particle scene carries over from page to page. */}
+      <ParticleBackground page={pathname} />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/Projects" element={<Projects />} />
         <Route path="/Achievements" element={<Achievements />} />
         <Route path="/Experience" element={<Experience />} />
       </Routes>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <Pages />
     </BrowserRouter>
   );
 }

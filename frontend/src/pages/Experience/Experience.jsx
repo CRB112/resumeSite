@@ -1,30 +1,36 @@
-import { useEffect} from 'react'
-import { Link } from "react-router-dom"
+import CarouselPage from "../CarouselPage"
 
-import ShiningPlanks from "../../components/animations/shiningPlanks"
-import { setupBottomSlideInAnimation } from "../../components/animations/script"
-import "../../components/animations/slideInAndUp.css"
-import Content from "./content"
-import ContactDetails from "../../components/ContactDetails"
-
+const roles = [
+    {
+        title: "Lead Aquatics Supervisor",
+        dates: "2024 - Present",
+        bullets: [
+            "Lead aquatic safety planning and daily operations for a lifeguard team in a high-traffic recreational environment.",
+            "Coordinate staff in-service training to reinforce emergency response procedures, water-rescue skills, and safety compliance.",
+            "Partner with internal departments to resolve operational issues, communicate safety needs, and support facility-wide programming."
+        ]
+    },
+    {
+        title: "Computer Science Tutor",
+        dates: "August 2026 – Present",
+        bullets: [
+            "Tutor students through Kent State University's Department of Computer Science, helping them work through programming concepts and coursework."
+        ]
+    }
+]
 
 export default function Experience() {
-    useEffect(() => {
-        setupBottomSlideInAnimation();
-    }, []);
     return (
-        <>
-            <div className="content">
-                <ShiningPlanks />
-                <div className="panel pagePanel slide-up">
-                    <header className="pageHeader">
-                        <h1>Experience</h1>
-                        <Link className="homeButton" to="/">← Home</Link>
-                    </header>
-                    <Content />
-                    <ContactDetails />
-                </div>
-            </div>
-        </>
+        <CarouselPage title="Experience">
+            {roles.map((role) => (
+                <article key={role.title}>
+                    <h2>{role.title}</h2>
+                    <p className="cardNote">{role.dates}</p>
+                    <ul>
+                        {role.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}
+                    </ul>
+                </article>
+            ))}
+        </CarouselPage>
     )
 }

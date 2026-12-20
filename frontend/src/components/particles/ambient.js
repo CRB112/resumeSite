@@ -1,4 +1,6 @@
-const GONE = 1e5
+export const GONE = 1e5
+export const COUNT = 1500
+export const DEBRIS = 8000 // spare slots, filled when a page explodes
 
 export const PARTICLE_SIZE = 0.05
 
@@ -14,7 +16,8 @@ export const isOnScreen = (x, y, viewport) => Math.abs(x) <= viewport.width / 2 
 // They are nearly expired, so replacements soon stream back in from the sides.
 export function takeAmbient({ positions, colors, velocities, lifetimes }, limit, viewport) {
   const taken = []
-  for (let i = 0; i < lifetimes.length && taken.length < limit; i++) {
+  // Backwards, so debris from the last page is used before the background.
+  for (let i = lifetimes.length - 1; i >= 0 && taken.length < limit; i--) {
     const i3 = i * 3
     const x = positions[i3]
     const y = positions[i3 + 1]
@@ -25,4 +28,20 @@ export function takeAmbient({ positions, colors, velocities, lifetimes }, limit,
     lifetimes[i] = 0.85 + Math.random() * 0.15
   }
   return taken
+}
+
+export function countVisible({ positions, lifetimes }, viewport) {
+  let visible = 0
+  for (let i = 0; i < lifetimes.length; i++) if (isOnScreen(positions[i * 3], positions[i * 3 + 1], viewport)) visible++
+  return visible
+}
+
+// Adds a loose particle that drifts for a few seconds and then disappears.
+export function addDebris(ambient, x, y, vx, vy, color) {
+  const i = COUNT + ambient.nextDebris
+  ambient.nextDebris = (ambient.nextDebris + 1) % DEBRIS
+  ambient.positions.set([x, y, 0], i * 3)
+  ambient.velocities.set([vx, vy, 0], i * 3)
+  ambient.colors.set(color, i * 3)
+  ambient.lifetimes[i] = 0.5 + Math.random() * 0.35
 }

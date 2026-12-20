@@ -10,8 +10,10 @@ const POP_PEAK = 0.3
 
 const clamp01 = (n) => Math.min(1, Math.max(0, n))
 
+// Fully visible, or at least reaching past the strip along the top and bottom edges.
 export const isInView = ({ top, bottom }, screenHeight) =>
-  top < screenHeight * (1 - EDGE_INSET) && bottom > screenHeight * EDGE_INSET
+  (top >= 0 && bottom <= screenHeight) ||
+  (top < screenHeight * (1 - EDGE_INSET) && bottom > screenHeight * EDGE_INSET)
 
 // Runs forward on screen. Off screen it goes straight back to loose pieces and scatters them faster.
 export const advance = (time, delta, inView) =>

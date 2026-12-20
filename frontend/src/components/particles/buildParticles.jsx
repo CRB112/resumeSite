@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
-import { advance, flight, isInView, reveal } from "./timeline"
+import { END, advance, flight, isInView, laserLap, pop } from "./timeline"
 
 const OFFSCREEN = 12
 
@@ -80,9 +80,25 @@ function resample(points, rect) {
     .setAttribute("color", new THREE.BufferAttribute(new Float32Array(colors), 3))
 }
 
-// Traces a glowing line around a freshly revealed element, then removes itself.
-function fireLaser(el) {
-  if (el.matches(".heroSubtitle")) return // the title's laser goes around both lines
+function createLaser(el) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "rect")
+  svg.classList.add("laser")
+  svg.setAttribute("aria-hidden", "true")
+  line.setAttribute("width", "100%")
+  line.setAttribute("height", "100%")
+  line.setAttribute("rx", parseFloat(getComputedStyle(el).borderRadius) || 8)
+  line.setAttribute("pathLength", 1)
+  svg.append(line)
+  document.body.append(svg)
+  return svg
+}
+
+function drawLaser({ el, laser, time }) {
+  const lap = laserLap(time)
+  laser.style.display = lap > 0 && time < END ? "block" : "none"
+  if (laser.style.display === "none") return
+
   const isText = el.dataset.build === "text"
   const gap = isText ? 6 : 0
   let rect = el.getBoundingClientRect()
@@ -92,23 +108,15 @@ function fireLaser(el) {
     range.selectNodeContents(el.closest(".hero") ?? el)
     rect = range.getBoundingClientRect()
   }
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
-  const line = document.createElementNS("http://www.w3.org/2000/svg", "rect")
-  svg.classList.add("laser")
-  svg.setAttribute("aria-hidden", "true")
-  Object.assign(svg.style, {
+  const { solid, strength } = pop(time)
+  Object.assign(laser.style, {
     left: `${rect.left + scrollX - gap}px`,
     top: `${rect.top + scrollY - gap}px`,
     width: `${rect.width + gap * 2}px`,
     height: `${rect.height + gap * 2}px`,
+    strokeDashoffset: 1 - lap,
+    opacity: solid ? strength : 1,
   })
-  line.setAttribute("width", "100%")
-  line.setAttribute("height", "100%")
-  line.setAttribute("rx", parseFloat(getComputedStyle(el).borderRadius) || 8)
-  line.setAttribute("pathLength", 1)
-  line.addEventListener("animationend", () => svg.remove())
-  svg.append(line)
-  document.body.append(svg)
 }
 
 function step(points, size, scale, delta) {
@@ -118,36 +126,32 @@ function step(points, size, scale, delta) {
   if (!rect.width) return // the page was left, but the canvas can still draw one more frame
   // Anything inside a panel waits for that panel to finish.
   build.inView = build.host
-    ? build.host.inView && reveal(build.host.time) === 1
+    ? build.host.inView && build.host.time === END
     : isInView(rect, size.height) || el.contains(document.activeElement)
-  const wasShown = reveal(build.time) === 1
   // A slow frame must not skip the animation.
   build.time = advance(build.time, Math.min(delta, 0.05), build.inView)
 
-  const shown = reveal(build.time)
-  if (shown === 1 && !wasShown) fireLaser(el)
-  const swipe = el.dataset.build !== "text"
-  if (swipe) {
-    el.style.opacity = shown > 0 ? 1 : 0
-    // Negative insets keep the shadow from being cut off.
-    el.style.clipPath = shown < 1 ? `inset(-60px ${(1 - shown) * 100}% -60px -60px)` : ""
-    el.style.setProperty("--swipe", shown)
-  } else {
-    el.style.opacity = shown
-  }
-  points.visible = build.time > 0 && shown < 1
+  const { solid, strength } = pop(build.time)
+  const grow = 1 + strength * 0.05
+  el.style.opacity = solid ? 1 : 0
+  el.style.scale = strength ? grow : ""
+  el.style.filter = strength ? `brightness(${1 + strength * 8})` : ""
+  if (build.laser) drawLaser(build)
+
+  points.visible = build.time > 0 && !solid
   if (!points.visible) return
 
-  if (rect.width !== build.width || rect.height !== build.height) resample(points, rect)
-  if (!swipe) points.material.opacity = 1 - shown
+  // While popping, the element's own size is stretched, so keep the pieces already sampled.
+  if (!strength && (rect.width !== build.width || rect.height !== build.height)) resample(points, rect)
+  points.material.color.setScalar(1 + strength * 20)
 
+  const centerX = rect.left + rect.width / 2
+  const centerY = rect.top + rect.height / 2
   const position = points.geometry.attributes.position
   build.pieces.forEach((piece, i) => {
-    // The swipe has passed this piece, so the real element replaces it.
-    if (swipe && piece.x < shown * rect.width) return position.setXYZ(i, 1e5, 0, 0)
     const k = flight(build.time, piece.stagger)
-    const x = piece.startX + (rect.left + piece.x - piece.startX) * k
-    const y = piece.startY + (rect.top + piece.y - piece.startY) * k
+    const x = piece.startX + (centerX + (piece.x - build.width / 2) * grow - piece.startX) * k
+    const y = piece.startY + (centerY + (piece.y - build.height / 2) * grow - piece.startY) * k
     position.setXYZ(i, (x - size.width / 2) * scale, (size.height / 2 - y) * scale, 0)
   })
   position.needsUpdate = true
@@ -180,18 +184,19 @@ export default function BuildParticles() {
       el.style.animation = "none" // cancels the CSS fallback that shows the element if WebGL never starts
       const hostEl = el.parentElement.closest("[data-build]")
       const host = parent.children.find((other) => other.userData.el === hostEl)?.userData
-      points.userData = { el, host, cell, time: 0, pieces: [], width: 0, height: 0 }
+      // The title's laser goes around both hero lines.
+      const laser = el.matches(".heroSubtitle") ? null : createLaser(el)
+      points.userData = { el, host, laser, cell, time: 0, pieces: [], width: 0, height: 0 }
     }
 
     return () => {
-      document.querySelectorAll(".laser").forEach((laser) => laser.remove())
       for (const points of [...parent.children]) {
-        const { el } = points.userData
+        const { el, laser } = points.userData
+        laser?.remove()
         parent.remove(points)
         points.geometry.dispose()
         points.material.dispose()
-        el.style.animation = el.style.opacity = el.style.clipPath = ""
-        el.style.removeProperty("--swipe")
+        el.style.animation = el.style.opacity = el.style.scale = el.style.filter = ""
       }
     }
   }, [])

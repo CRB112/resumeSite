@@ -1,20 +1,24 @@
 // Run with: node --test src/components/particles/timeline.test.js
 import test from "node:test"
 import assert from "node:assert/strict"
-import { BUILD_SECONDS, FADE_SECONDS, advance, flight, isInView, reveal } from "./timeline.js"
+import { BUILD_SECONDS, END, LASER_SECONDS, advance, flight, isInView, laserLap, pop } from "./timeline.js"
 
-test("every piece has landed before the real element fades in", () => {
+test("pieces land, then the laser laps, then the element pops and turns solid", () => {
   for (const stagger of [0, 0.5, 1]) {
     assert.equal(flight(0, stagger), 0)
     assert.ok(flight(BUILD_SECONDS, stagger) > 0.999)
   }
-  assert.equal(reveal(BUILD_SECONDS), 0)
-  assert.equal(reveal(BUILD_SECONDS + FADE_SECONDS), 1)
+  assert.equal(laserLap(BUILD_SECONDS), 0)
+  const lapDone = BUILD_SECONDS + LASER_SECONDS
+  assert.equal(laserLap(lapDone), 1)
+  assert.deepEqual(pop(lapDone), { solid: false, strength: 0 })
+  assert.ok(pop(lapDone + 0.13).strength > 0.9)
+  assert.deepEqual(pop(END), { solid: true, strength: 0 })
 })
 
-test("the timeline reverses off screen and stays in range", () => {
-  assert.equal(advance(0, 99, true), BUILD_SECONDS + FADE_SECONDS)
-  assert.ok(advance(1, 0.1, false) < 1)
+test("the timeline ends exactly at END and scatters without replaying the pop", () => {
+  assert.equal(advance(0, 99, true), END)
+  assert.ok(advance(END, 0.01, false) < BUILD_SECONDS)
   assert.equal(advance(0, 1, false), 0)
 })
 

@@ -137,19 +137,6 @@
     animation: panelGlowOrbit 10s ease-in-out infinite alternate;
 }
 
-/* Bright edge that leads the swipe from particles to the real panel. */
-.panel.homePanel::after {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 calc(var(--swipe, 1) * 100%);
-    z-index: 2;
-    width: 120px;
-    pointer-events: none;
-    background: linear-gradient(90deg, transparent, rgba(192, 132, 252, 0.35) 70%, rgba(255, 255, 255, 0.9));
-    transform: translateX(-100%);
-    opacity: calc((1 - var(--swipe, 1)) * 5);
-}
-
 .panel.homePanel > * {
     position: relative;
     z-index: 1;
@@ -199,6 +186,7 @@
 }
 
 .laser {
+    display: none;
     position: absolute;
     z-index: 3;
     overflow: visible;
@@ -211,13 +199,6 @@
     stroke: #f5edff;
     stroke-width: 2;
     stroke-dasharray: 1;
-    animation: laserTrace 0.8s ease-out forwards;
-}
-
-@keyframes laserTrace {
-    from { stroke-dashoffset: 1; }
-    65% { stroke-dashoffset: 0; opacity: 1; }
-    to { stroke-dashoffset: 0; opacity: 0; }
 }
 
 @keyframes panelGlowOrbit {

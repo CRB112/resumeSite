@@ -1,9 +1,9 @@
 [
   {
-    "title": "SWE-MAIN (Rocky Homework Platform)",
-    "description": "Built by a Scrum team, SWE-MAIN helps professors manage classes and short-answer assignments. Students submit homework, receive AI-generated scores and feedback through Rocky, and review their submission history.",
-    "link": "https://github.com/Epsilon-Elephants/SWE-MAIN",
-    "stack": "Python \u00b7 Streamlit \u00b7 MongoDB"
+    "title": "ExitZero",
+    "description": "A team-built evacuation simulator with a floor-plan editor, live playback, and analytics. My work focuses on deterministic spawning, continuous navigation, collisions, and simulation metrics.",
+    "link": "https://github.com/Kent-Brogrammers/ExitZero",
+    "stack": "Rust \u00b7 Axum \u00b7 React \u00b7 TypeScript"
   },
   {
     "title": "Q-Atlas",
@@ -12,22 +12,10 @@
     "stack": "Quantum computing \u00b7 Qiskit \u00b7 Python \u00b7 SvelteKit"
   },
   {
-    "title": "ExitZero",
-    "description": "A team-built evacuation simulator with a floor-plan editor, live playback, and analytics. My work focuses on deterministic spawning, continuous navigation, collisions, and simulation metrics.",
-    "link": "https://github.com/Kent-Brogrammers/ExitZero",
-    "stack": "Rust \u00b7 Axum \u00b7 React \u00b7 TypeScript"
-  },
-  {
-    "title": "Email Sifting Agent",
-    "description": "A desktop app that organizes Microsoft and Gmail inboxes with configurable rules. Supports background processing, progress reporting, cancellation, and an offline rule simulator.",
-    "link": "https://github.com/CRB112/Email-Agent",
-    "stack": "Python \u00b7 Gmail API \u00b7 Microsoft Graph"
-  },
-  {
-    "title": "KSU VEX Robotics Website",
-    "description": "A community website project for Kent State\u2019s VEX Robotics club, built to showcase the team and help visitors find involvement and sponsorship information.",
-    "link": "https://github.com/CRB112/KSU-Vex-Robotics-Website",
-    "stack": "React \u00b7 Tailwind CSS"
+    "title": "SWE-MAIN (Rocky Homework Platform)",
+    "description": "Built by a Scrum team, SWE-MAIN helps professors manage classes and short-answer assignments. Students submit homework, receive AI-generated scores and feedback through Rocky, and review their submission history.",
+    "link": "https://github.com/Epsilon-Elephants/SWE-MAIN",
+    "stack": "Python \u00b7 Streamlit \u00b7 MongoDB"
   },
   {
     "title": "Spending-Saver",
@@ -36,15 +24,9 @@
     "stack": "Spending analysis \u00b7 AI"
   },
   {
-    "title": "AI Study",
-    "description": "Experiments in AI and neural networks, including training on the Iris dataset to predict flower classes from measured features.",
-    "link": "https://github.com/CRB112/AIProject",
-    "stack": "Machine learning \u00b7 Neural networks"
-  },
-  {
-    "title": "Portfolio",
-    "description": "This personal portfolio showcases my projects, experience, and education with responsive layouts and animated backgrounds.",
-    "link": "https://github.com/CRB112/resumeSite",
-    "stack": "React \u00b7 Vite \u00b7 Three.js"
+    "title": "Email Sifting Agent",
+    "description": "A desktop app that organizes Microsoft and Gmail inboxes with configurable rules. Supports background processing, progress reporting, cancellation, and an offline rule simulator.",
+    "link": "https://github.com/CRB112/Email-Agent",
+    "stack": "Python \u00b7 Gmail API \u00b7 Microsoft Graph"
   }
 ]

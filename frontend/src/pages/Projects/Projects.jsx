@@ -8,6 +8,7 @@ export default function Projects() {
                 <article className="projectCard" key={project.title}>
                     <h2>{project.title}</h2>
                     <p className="cardNote">{project.stack}</p>
+                    <img className="cardImage" src={project.image} alt={project.imageAlt} />
                     <p>{project.description}</p>
                     <a href={project.link} target="_blank" rel="noreferrer">
                         View on GitHub <span aria-hidden="true">↗</span>

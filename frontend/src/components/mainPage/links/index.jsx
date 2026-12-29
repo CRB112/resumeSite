@@ -11,6 +11,7 @@ export default function Links() {
                     <ProjectsButton />
                     <EducationButton />
                     <ExperienceButton />
+                    <a className="mainButton" data-build="button" href="/Connor_Banning_Resume.pdf" target="_blank" rel="noreferrer">Résumé</a>
                 </div>
         </section>
     )

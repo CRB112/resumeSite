@@ -3,30 +3,40 @@
     "title": "ExitZero",
     "description": "A team-built evacuation simulator with a floor-plan editor, live playback, and analytics. My work focuses on deterministic spawning, continuous navigation, collisions, and simulation metrics.",
     "link": "https://github.com/Kent-Brogrammers/ExitZero",
-    "stack": "Rust \u00b7 Axum \u00b7 React \u00b7 TypeScript"
+    "stack": "Rust \u00b7 Axum \u00b7 React \u00b7 TypeScript",
+    "image": "/images/exitzero.webp",
+    "imageAlt": "ExitZero simulating an evacuation on a school floor plan"
   },
   {
     "title": "Q-Atlas",
     "description": "A quantum computing project that compares quantum algorithms with classical methods. It includes a Python-to-QUBO compiler, QAOA optimization, Grover search, and spin-system experiments.",
     "link": "https://github.com/Kent-Brogrammers/Q-Atlas",
-    "stack": "Quantum computing \u00b7 Qiskit \u00b7 Python \u00b7 SvelteKit"
+    "stack": "Quantum computing \u00b7 Qiskit \u00b7 Python \u00b7 SvelteKit",
+    "image": "/images/q-atlas.webp",
+    "imageAlt": "Q-Atlas Python Compiler page with a script ready to convert"
   },
   {
     "title": "SWE-MAIN (Rocky Homework Platform)",
     "description": "Built by a Scrum team, SWE-MAIN helps professors manage classes and short-answer assignments. Students submit homework, receive AI-generated scores and feedback through Rocky, and review their submission history.",
     "link": "https://github.com/Epsilon-Elephants/SWE-MAIN",
-    "stack": "Python \u00b7 Streamlit \u00b7 MongoDB"
+    "stack": "Python \u00b7 Streamlit \u00b7 MongoDB",
+    "image": "/images/rocky.webp",
+    "imageAlt": "Sign-in page of the homework platform, with sections for students and professors"
   },
   {
     "title": "Spending-Saver",
     "description": "A spending analysis project that classifies purchases as essential or non-essential and presents daily spending waste, longer-term projections, and personalized insights.",
     "link": "https://github.com/Kent-Brogrammers/Spending-saver",
-    "stack": "Swift \u00b7 iOS \u00b7 Snowflake \u00b7 AI"
+    "stack": "Swift \u00b7 iOS \u00b7 Snowflake \u00b7 AI",
+    "image": "/images/spending-saver.webp",
+    "imageAlt": "GitHub card for the Spending-Saver repository"
   },
   {
     "title": "Email Sifting Agent",
     "description": "A desktop app that organizes Microsoft and Gmail inboxes with configurable rules. Supports background processing, progress reporting, cancellation, and an offline rule simulator.",
     "link": "https://github.com/CRB112/Email-Agent",
-    "stack": "Python \u00b7 Gmail API \u00b7 Microsoft Graph"
+    "stack": "Python \u00b7 Gmail API \u00b7 Microsoft Graph",
+    "image": "/images/email-sifting-agent.webp",
+    "imageAlt": "Email Sifting Agent previewing rule actions on sample emails"
   }
 ]

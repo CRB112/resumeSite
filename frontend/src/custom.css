@@ -170,6 +170,8 @@
 }
 
 .homeLinks .mainButton {
+    display: flex;
+    align-items: center;
     width: 100%;
     min-height: 68px;
     height: auto;

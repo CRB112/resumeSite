@@ -27,6 +27,7 @@ function Pages() {
         <Route path="/Projects" element={<Projects />} />
         <Route path="/Achievements" element={<Achievements />} />
         <Route path="/Experience" element={<Experience />} />
+        <Route path="*" element={<Home />} />
       </Routes>
     </>
   );

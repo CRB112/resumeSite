@@ -31,6 +31,9 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      # Pages has no SPA fallback: give each route in App.jsx its own file, and 404.html catches the rest.
+      - run: for page in Projects Achievements Experience 404; do cp index.html "$page.html"; done
+        working-directory: frontend/dist
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
